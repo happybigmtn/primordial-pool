@@ -2,13 +2,16 @@
 """
 Primordial Pool - Evolutionary token ecology simulation (deterministic local core)
 
-10 AI species compete across 8 generations in a shared resource pool.
+10 AI species compete across N generations in a shared resource pool.
 Each species allocates tokens to harvest, defend, or reproduce.
 
 This is the bounded high-value slice: a working, testable simulation
 that demonstrates the core game mechanics from README.md.
-"""
 
+High-value improvement: added configurable CLI (generations, initial-pool, output format)
+and made SimulationState/run_simulation accept parameters for experimentation.
+"""
+import argparse
 import json
 from dataclasses import dataclass, field
 from typing import Dict, List
