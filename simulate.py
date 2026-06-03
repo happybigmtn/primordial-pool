@@ -8,9 +8,11 @@ Each species allocates tokens to harvest, defend, or reproduce.
 This is the bounded high-value slice: a working, testable simulation
 that demonstrates the core game mechanics from README.md.
 
-High-value improvement: added configurable CLI (generations, initial-pool, output format)
+High-value improvement: implemented configurable CLI using argparse
+(generations, initial-pool, initial-tokens, output format=json|text)
 and made SimulationState/run_simulation accept parameters for experimentation.
 """
+
 import argparse
 import json
 from dataclasses import dataclass, field
@@ -36,6 +38,7 @@ class SimulationState:
     pool: float = 10000.0
     species_tokens: Dict[str, float] = field(default_factory=dict)
     history: List[Dict] = field(default_factory=list)
+    initial_tokens: float = 1000.0
 
 
 SPECIES = [
@@ -69,7 +72,7 @@ def run_generation(state: SimulationState, generation: int) -> Dict:
     total_defense = 0.0
 
     for sp in SPECIES:
-        tokens = state.species_tokens.get(sp.name, 1000.0)  # initial stake
+        tokens = state.species_tokens.get(sp.name, state.initial_tokens)  # initial stake
         h_tokens = tokens * sp.harvest
         d_tokens = tokens * sp.defend
         r_tokens = tokens * sp.reproduce
@@ -89,13 +92,13 @@ def run_generation(state: SimulationState, generation: int) -> Dict:
 
     # Hawk-Dove raiding: raiders (high defend) prey on low-defense species
     raid_power = sum(
-        state.species_tokens.get(sp.name, 1000.0) * sp.defend * 0.8
+        state.species_tokens.get(sp.name, state.initial_tokens) * sp.defend * 0.8
         for sp in SPECIES
         if sp.defend > 0.5
     )
 
     for sp in SPECIES:
-        tokens = state.species_tokens.get(sp.name, 1000.0)
+        tokens = state.species_tokens.get(sp.name, state.initial_tokens)
         defense_ratio = sp.defend
         # Survival probability based on relative defense
         survival = min(1.0, (defense_ratio * tokens + 10) / (raid_power / 10 + 50))
@@ -117,26 +120,71 @@ def run_generation(state: SimulationState, generation: int) -> Dict:
     return result
 
 
-def run_simulation(generations: int = 8) -> SimulationState:
+def run_simulation(
+    generations: int = 8,
+    initial_pool: float = 10000.0,
+    initial_tokens: float = 1000.0,
+) -> SimulationState:
     """Run the full simulation for N generations."""
-    state = SimulationState()
+    state = SimulationState(
+        pool=initial_pool,
+        initial_tokens=initial_tokens,
+    )
     for i in range(1, generations + 1):
         run_generation(state, i)
     return state
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Primordial Pool - Evolutionary Simulation"
+    )
+    parser.add_argument(
+        "--generations", type=int, default=8, help="Number of generations to simulate"
+    )
+    parser.add_argument(
+        "--initial-pool", type=float, default=10000.0, help="Starting resource pool size"
+    )
+    parser.add_argument(
+        "--initial-tokens",
+        type=float,
+        default=1000.0,
+        help="Starting tokens per species",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (text or json)",
+    )
+    args = parser.parse_args()
+
     print("Primordial Pool - Evolutionary Simulation")
     print("=" * 50)
-    state = run_simulation(8)
-    print("\nFinal species token holdings after 8 generations:")
-    for name, tokens in sorted(
-        state.species_tokens.items(), key=lambda x: -x[1]
-    ):
-        print(f"  {name:12s}: {tokens:8.1f}")
 
-    print(f"\nFinal pool: {state.pool:.1f}")
-    print("\nSimulation complete. (deterministic local core)")
+    state = run_simulation(
+        generations=args.generations,
+        initial_pool=args.initial_pool,
+        initial_tokens=args.initial_tokens,
+    )
+
+    if args.format == "json":
+        output = {
+            "final_species_tokens": state.species_tokens,
+            "final_pool": state.pool,
+            "generations": args.generations,
+            "history": state.history,
+        }
+        print(json.dumps(output, indent=2))
+    else:
+        print("\nFinal species token holdings after {} generations:".format(args.generations))
+        for name, tokens in sorted(
+            state.species_tokens.items(), key=lambda x: -x[1]
+        ):
+            print(f"  {name:12s}: {tokens:8.1f}")
+
+        print(f"\nFinal pool: {state.pool:.1f}")
+        print("\nSimulation complete. (deterministic local core)")
 
 
 if __name__ == "__main__":
